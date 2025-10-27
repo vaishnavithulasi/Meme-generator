@@ -1,0 +1,657 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Meme Caption Lab — Fixed Sidebar</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#000000;
+    --panel:rgba(255,255,255,0.03);
+    --purple:#7B2CFF;
+    --purple-2:#9b5cff;
+    --muted:#bdbdbd;
+    --glass: rgba(255,255,255,0.03);
+  }
+  *{box-sizing:border-box;font-family:"Poppins",Inter,system-ui,Arial}
+  html,body{height:100%;margin:0;background:var(--bg);color:#fff;-webkit-font-smoothing:antialiased}
+  /* Layout */
+  .app{display:flex;height:100vh;gap:18px}
+  .sidebar{width:320px;min-width:280px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-right:1px solid rgba(255,255,255,0.03);padding:18px;overflow:auto}
+  .main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px}
+  header.site{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+  .logo{width:46px;height:46px;border-radius:10px;background:linear-gradient(135deg,var(--purple),#5a10ff);display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff}
+  h1{font-size:16px;margin:0}
+  .muted{color:var(--muted);font-size:13px}
+  /* Buttons */
+  .btn{background:var(--purple);border:0;padding:8px 12px;border-radius:8px;color:#fff;font-weight:600;cursor:pointer;box-shadow:0 6px 20px rgba(123,44,255,0.08)}
+  .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.04)}
+  .btn.small{padding:6px 8px;font-size:13px;border-radius:6px}
+  /* Sidebar sections */
+  .section{margin-bottom:16px}
+  .section h3{margin:0 0 8px 0;font-size:14px;color:var(--purple-2)}
+  .template-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+  .template-grid img{width:100%;height:84px;object-fit:cover;border-radius:8px;cursor:pointer;border:2px solid transparent}
+  .template-grid img:hover{transform:scale(1.02);border-color:var(--purple)}
+  .controls{display:flex;gap:8px;flex-wrap:wrap}
+  input[type=file]{display:none}
+  label.fileBtn{display:inline-block;background:linear-gradient(90deg,var(--purple),#5a10ff);padding:8px;border-radius:8px;cursor:pointer;font-weight:600}
+  .emoji-list{display:flex;gap:8px;flex-wrap:wrap}
+  .emoji-item{width:36px;height:36px;border-radius:8px;background:rgba(255,255,255,0.02);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:18px}
+  .history-list{display:flex;flex-direction:column;gap:8px}
+  .history-item{display:flex;gap:8px;align-items:center;background:rgba(255,255,255,0.02);padding:8px;border-radius:8px}
+  .history-item img{width:60px;height:40px;object-fit:cover;border-radius:6px}
+  /* Canvas area */
+  .canvas-wrap{width:100%;max-width:1000px;display:flex;align-items:center;justify-content:center}
+  .canvas-stage{width:900px;max-width:92vw;height:620px;background:#0f0f12;border-radius:12px;padding:18px;box-shadow:0 10px 40px rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.02);position:relative;overflow:hidden}
+  .canvas-inner{position:relative;width:100%;height:100%;background:#1a1a1d;border-radius:10px;display:flex;align-items:center;justify-content:center}
+  #preview{width:100%;height:100%;background:#111 center/cover no-repeat;position:relative}
+  /* draggable items (text, images) */
+  .item{position:absolute;cursor:move;user-select:none;touch-action:none;display:inline-flex;align-items:center;justify-content:center}
+  .txt{color:#fff;font-weight:700;font-size:30px;text-shadow:2px 2px 6px rgba(0,0,0,0.8);padding:6px 10px;border-radius:6px;background:transparent}
+  .txt[contenteditable='true']{outline:none}
+  .sticker{width:64px;height:64px;border-radius:10px;pointer-events:auto}
+  /* top overlay (logo) placeholder small control */
+  .topOverlayLabel{position:absolute;right:14px;top:14px;background:rgba(0,0,0,0.4);padding:6px 8px;border-radius:8px;border:1px solid rgba(255,255,255,0.03);font-size:13px}
+  /* toolbar bottom */
+  .bottomBar{width:100%;max-width:1000px;display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:12px}
+  .leftGroup{display:flex;gap:8px}
+  .rightGroup{display:flex;gap:8px}
+  /* responsive */
+  @media (max-width:1100px){.sidebar{width:260px}.canvas-stage{height:540px}}
+  @media (max-width:900px){.app{flex-direction:column}.sidebar{width:100%;height:auto;order:2}.main{order:1;padding:12px}.canvas-stage{width:95vw;height:60vh}}
+</style>
+</head>
+<body>
+  <div class="app">
+    <!-- Sidebar -->
+    <aside class="sidebar" aria-label="Sidebar controls">
+      <header class="site">
+        <div class="logo">TM</div>
+        <div>
+          <h1>Tamil Meme Studio</h1>
+          <div class="muted small">Vaishnavi's Meme Studio</div>
+        </div>
+      </header>
+
+      <div class="section">
+        <h3>Canvas / Upload</h3>
+        <div class="muted small">Upload background</div>
+        <div style="margin-top:8px;display:flex;gap:8px">
+          <label class="fileBtn">
+            Choose
+            <input id="bgUpload" type="file" accept="image/*">
+          </label>
+          <button class="btn small" id="clearBg">Clear</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <h3>Template Gallery</h3>
+        <div class="template-grid" id="templateGrid">
+          <!-- thumbnails injected by JS -->
+        </div>
+      </div>
+
+      <div class="section">
+        <h3>Add Text</h3>
+        <div style="display:flex;gap:8px;margin-bottom:8px">
+          <input id="txtInput" placeholder="Enter text" style="flex:1;padding:8px;border-radius:8px;background:transparent;border:1px solid rgba(255,255,255,0.04);color:#fff">
+          <button class="btn small" id="addTextBtn">Add</button>
+        </div>
+        <div style="display:flex;gap:8px">
+          <label for="fontSize" class="muted small" style="align-self:center">Size</label>
+          <input id="fontSize" type="range" min="16" max="96" value="36" style="flex:1">
+        </div>
+      </div>
+
+      <div class="section">
+        <h3>Emojis & Stickers</h3>
+        <div class="emoji-list" id="emojiList">
+          <!-- emojis by JS -->
+        </div>
+        <div style="margin-top:8px;">
+          <label class="fileBtn">Insert Image
+            <input id="stickerUpload" type="file" accept="image/*">
+          </label>
+        </div>
+      </div>
+
+      <div class="section">
+        <h3>Canvas Size</h3>
+        <div class="muted small">Adjust pixel dimensions</div>
+        <div style="margin-top:8px;display:flex;gap:8px;align-items:center">
+          <div style="display:flex;flex-direction:column;flex:1">
+            <label for="canvasWidth" class="muted small">Width</label>
+            <input id="canvasWidth" type="number" min="100" max="2000" value="900" style="padding:6px;border-radius:6px;background:transparent;border:1px solid rgba(255,255,255,0.04);color:#fff">
+          </div>
+          <div style="display:flex;flex-direction:column;flex:1">
+            <label for="canvasHeight" class="muted small">Height</label>
+            <input id="canvasHeight" type="number" min="100" max="2000" value="620" style="padding:6px;border-radius:6px;background:transparent;border:1px solid rgba(255,255,255,0.04);color:#fff">
+          </div>
+          <button class="btn small" id="applyCanvasSize" style="align-self:flex-end">Apply</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <h3>Manage / History</h3>
+        <div style="margin-bottom:8px">
+          <button class="btn small" id="saveHistory">Save to History</button>
+          <button class="btn small ghost" id="clearHistory">Clear History</button>
+        </div>
+        <div class="history-list" id="historyList">
+          <!-- saved items -->
+        </div>
+      </div>
+
+      <div class="section" style="padding-bottom:40px">
+        <h3>Help</h3>
+        <div class="muted small">Drag items to move. Double-click text to edit. Save to history to reopen later.</div>
+      </div>
+    </aside>
+
+    <!-- Main Canvas -->
+    <main class="main">
+      <div class="canvas-wrap">
+        <div class="canvas-stage" id="canvasStage">
+          <div class="canvas-inner" id="canvasInner">
+            <div id="preview" aria-label="Meme preview area"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bottomBar">
+        <div class="leftGroup">
+          <button class="btn" id="fitBtn">Fit to Window</button>
+          <button class="btn ghost" id="exportPng">Export PNG</button>
+          <button class="btn ghost" id="exportTransparent">PNG (Transparent)</button>
+        </div>
+        <div class="rightGroup">
+          <button class="btn" id="undoBtn">Undo</button>
+          <button class="btn" id="redoBtn">Redo</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+<script>
+/* ====== Initialization & State ====== */
+const templateImages = [
+  { id: 't1', src: 'https://i.imgflip.com/30b1gx.jpg', name: 'Drake Hotline Bling' },
+  { id: 't2', src: 'https://i.imgflip.com/1ur9b0.jpg', name: 'Distracted Boyfriend' },
+  { id: 't3', src: 'https://i.imgflip.com/26am.jpg', name: 'Grumpy Cat' },
+  { id: 't4', src: 'https://i.imgflip.com/9ehk.jpg', name: 'Matrix Morpheus' },
+  { id: 't5', src: 'https://i.imgflip.com/1bij.jpg', name: 'One Does Not Simply' },
+  { id: 't6', src: 'https://i.imgflip.com/1otk96.jpg', name: 'Change My Mind' },
+  { id: 't7', src: 'https://i.imgflip.com/2fm6x.jpg', name: 'Expanding Brain' },
+  { id: 't8', src: 'https://i.imgflip.com/1bgw.jpg', name: 'Y U No Guy' },
+  { id: 't9', src: 'https://i.imgflip.com/2wifvo.jpg', name: 'Woman Yelling at Cat' },
+  { id: 't10', src: 'https://i.imgflip.com/3si4.jpg', name: 'Futurama Fry' }
+];
+
+const emojis = ['😂','🔥','😎','🥳','❤️','💀','👍','👌','🎉','🤡','🤣','🤝','✨','💯'];
+
+const preview = document.getElementById('preview');
+const templateGrid = document.getElementById('templateGrid');
+const bgUpload = document.getElementById('bgUpload');
+const txtInput = document.getElementById('txtInput');
+const addTextBtn = document.getElementById('addTextBtn');
+const fontSizeRange = document.getElementById('fontSize');
+const emojiList = document.getElementById('emojiList');
+const stickerUpload = document.getElementById('stickerUpload');
+const clearBgBtn = document.getElementById('clearBg');
+const saveHistoryBtn = document.getElementById('saveHistory');
+const historyList = document.getElementById('historyList');
+const clearHistoryBtn = document.getElementById('clearHistory');
+const exportPngBtn = document.getElementById('exportPng');
+const exportTransparentBtn = document.getElementById('exportTransparent');
+const fitBtn = document.getElementById('fitBtn');
+const undoBtn = document.getElementById('undoBtn');
+const redoBtn = document.getElementById('redoBtn');
+const canvasWidthInput = document.getElementById('canvasWidth');
+const canvasHeightInput = document.getElementById('canvasHeight');
+const applyCanvasSizeBtn = document.getElementById('applyCanvasSize');
+const canvasStage = document.getElementById('canvasStage');
+
+let state = {
+  bgSrc: null,         // background image source (dataURL or url)
+  items: [],           // placed items: {id,type='text'|'img',x,y,w,h,content,fontSize,styles,src}
+  undoStack: [],
+  redoStack: []
+};
+
+/* ===== populate template gallery & emojis ===== */
+function initUI(){
+  templateImages.forEach(t=>{
+    const img = document.createElement('img');
+    img.src = t.src; img.alt = t.name;
+    img.dataset.src = t.src;
+    img.addEventListener('click', ()=>{ setBackground(t.src); });
+    templateGrid.appendChild(img);
+  });
+  emojis.forEach(e=>{
+    const b = document.createElement('div'); b.className='emoji-item'; b.textContent=e;
+    b.addEventListener('click', ()=>{ addEmoji(e); });
+    emojiList.appendChild(b);
+  });
+  loadHistoryUI();
+}
+initUI();
+
+/* ===== Helpers ===== */
+function uid(prefix='i'){return prefix+Date.now()+Math.floor(Math.random()*999)}
+function saveSnapshot(){ state.undoStack.push(JSON.stringify({bgSrc:state.bgSrc,items:state.items})); if(state.undoStack.length>60) state.undoStack.shift(); state.redoStack=[]; }
+function pushHistory(){ saveSnapshot(); renderCanvas(); }
+function setBackground(src){
+  state.bgSrc = src;
+  renderCanvas();
+  saveSnapshot();
+}
+/* ===== rendering ===== */
+function renderCanvas(){
+  // clear preview children (items) and set background
+  preview.innerHTML = ''; // we rebuild items as DOM elements for drag/edit
+  if(state.bgSrc){
+    preview.style.backgroundImage = `url('${state.bgSrc}')`;
+    preview.style.backgroundSize = 'cover';
+    preview.style.backgroundPosition = 'center';
+  } else {
+    preview.style.backgroundImage = '';
+    preview.style.backgroundColor = '#111';
+  }
+
+  // create DOM elements for each item
+  state.items.forEach(it=>{
+    if(it.type === 'text'){
+      const d = document.createElement('div');
+      d.className = 'item txt';
+      d.contentEditable = false; // enable editing on dblclick
+      d.innerText = it.content;
+      d.style.left = it.x + 'px';
+      d.style.top = it.y + 'px';
+      d.style.fontSize = it.fontSize + 'px';
+      d.style.lineHeight = '1';
+      d.dataset.id = it.id;
+      attachInteractions(d, it);
+      preview.appendChild(d);
+    } else if(it.type === 'img'){
+      const img = document.createElement('img');
+      img.className = 'item sticker';
+      img.src = it.src;
+      img.style.left = it.x + 'px';
+      img.style.top = it.y + 'px';
+      img.style.width = (it.w||64)+'px';
+      img.style.height = (it.h||64)+'px';
+      img.dataset.id = it.id;
+      attachInteractions(img, it);
+      preview.appendChild(img);
+    }
+  });
+}
+
+/* ===== interactions: drag, select, edit ===== */
+function attachInteractions(dom, it){
+  // pointer dragging (works for touch & mouse)
+  let dragging=false, startX=0, startY=0, origX=0, origY=0;
+  dom.addEventListener('pointerdown', (e)=>{
+    e.preventDefault();
+    dom.setPointerCapture(e.pointerId);
+    dragging=true; startX=e.clientX; startY=e.clientY; origX = it.x; origY = it.y;
+    // bring to front
+    dom.style.zIndex = 9999;
+  });
+  function onMove(e){
+    if(!dragging) return;
+    const dx = e.clientX - startX; const dy = e.clientY - startY;
+    it.x = Math.max(4, Math.min(preview.clientWidth - 20, origX + dx));
+    it.y = Math.max(4, Math.min(preview.clientHeight - 20, origY + dy));
+    dom.style.left = it.x + 'px'; dom.style.top = it.y + 'px';
+  }
+  function onUp(e){
+    if(!dragging) return;
+    dragging=false;
+    dom.releasePointerCapture && dom.releasePointerCapture(e.pointerId);
+    dom.style.zIndex = '';
+    saveSnapshot();
+  }
+  dom.addEventListener('pointermove', onMove);
+  dom.addEventListener('pointerup', onUp);
+  dom.addEventListener('pointercancel', onUp);
+
+  // double click to edit text inline
+  if(it.type === 'text'){
+    dom.addEventListener('dblclick', ()=>{
+      dom.contentEditable = true;
+      dom.focus();
+      // when editing ends (blur or Enter), update state
+      function doneEdit(){
+        dom.contentEditable = false;
+        it.content = dom.innerText;
+        dom.removeEventListener('blur', doneEdit);
+        dom.removeEventListener('keydown', keyHandler);
+        saveSnapshot();
+      }
+      function keyHandler(e){
+        if(e.key === 'Enter'){
+          e.preventDefault(); dom.blur();
+        }
+      }
+      dom.addEventListener('blur', doneEdit);
+      dom.addEventListener('keydown', keyHandler);
+    });
+  }
+
+  // context menu (right-click) actions: delete / increase size / decrease size
+  dom.addEventListener('contextmenu', (e)=>{
+    e.preventDefault();
+    const menu = makeContextMenu(it, dom);
+    document.body.appendChild(menu);
+    const onDocClick = ()=>{ menu.remove(); document.removeEventListener('click', onDocClick); };
+    setTimeout(()=>document.addEventListener('click', onDocClick),10);
+    menu.style.left = e.pageX + 'px'; menu.style.top = e.pageY + 'px';
+  });
+}
+
+function makeContextMenu(it, dom){
+  const box = document.createElement('div');
+  box.style.position='absolute';
+  box.style.background='linear-gradient(180deg, rgba(0,0,0,0.9), rgba(20,0,40,0.9))';
+  box.style.border='1px solid rgba(255,255,255,0.06)';
+  box.style.padding='8px';
+  box.style.borderRadius='8px';
+  box.style.zIndex=99999;
+  box.style.minWidth='140px';
+  const del = document.createElement('div'); del.innerText='Delete'; del.style.cursor='pointer'; del.style.padding='6px'; del.style.borderRadius='6px';
+  del.addEventListener('click', ()=>{
+    state.items = state.items.filter(x=>x.id !== it.id);
+    box.remove(); renderCanvas(); saveSnapshot();
+  });
+  const up = document.createElement('div'); up.innerText='Bring Forward'; up.style.cursor='pointer'; up.style.padding='6px'; up.style.borderRadius='6px';
+  up.addEventListener('click', ()=>{
+    // bring this item to end of array
+    state.items = state.items.filter(x=>x.id !== it.id); state.items.push(it); renderCanvas(); saveSnapshot(); box.remove();
+  });
+  const sizeUp = document.createElement('div'); sizeUp.innerText='Increase Size'; sizeUp.style.cursor='pointer'; sizeUp.style.padding='6px';
+  sizeUp.addEventListener('click', ()=>{
+    if(it.type==='text'){ it.fontSize = Math.min(200, it.fontSize+4); } else { it.w = (it.w||64)*1.15; it.h = (it.h||64)*1.15; }
+    renderCanvas(); saveSnapshot(); box.remove();
+  });
+  const sizeDown = document.createElement('div'); sizeDown.innerText='Decrease Size'; sizeDown.style.cursor='pointer'; sizeDown.style.padding='6px';
+  sizeDown.addEventListener('click', ()=>{
+    if(it.type==='text'){ it.fontSize = Math.max(8, it.fontSize-4); } else { it.w = (it.w||64)/1.15; it.h = (it.h||64)/1.15; }
+    renderCanvas(); saveSnapshot(); box.remove();
+  });
+  [del, up, sizeUp, sizeDown].forEach(x=>{ x.addEventListener('mouseenter', ()=>x.style.background='rgba(255,255,255,0.03)'); x.addEventListener('mouseleave', ()=>x.style.background='transparent'); box.appendChild(x); });
+  return box;
+}
+
+/* ===== add items ===== */
+addTextBtn.addEventListener('click', ()=>{
+  const txt = txtInput.value.trim() || 'New Text';
+  const it = { id: uid('t'), type:'text', x: Math.round(preview.clientWidth/2 - 120), y: Math.round(preview.clientHeight/2 - 16), content: txt, fontSize: parseInt(fontSizeRange.value,10) || 36 };
+  state.items.push(it); renderCanvas(); saveSnapshot(); txtInput.value='';
+});
+
+fontSizeRange.addEventListener('input', ()=>{
+  // if last added item is text and not edited, update its font size quickly
+  const last = state.items[state.items.length-1];
+  if(last && last.type==='text'){ last.fontSize = parseInt(fontSizeRange.value,10); renderCanvas(); }
+});
+
+function addEmoji(symbol){
+  const it = { id: uid('e'), type:'text', x: 30, y: 30, content: symbol, fontSize: 48 };
+  state.items.push(it); renderCanvas(); saveSnapshot();
+}
+
+stickerUpload.addEventListener('change', (ev)=>{
+  const f = ev.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = ()=>{ const it = { id: uid('img'), type:'img', x:50, y:50, w:80, h:80, src:r.result }; state.items.push(it); renderCanvas(); saveSnapshot(); };
+  r.readAsDataURL(f);
+});
+
+/* background upload */
+bgUpload.addEventListener('change', (ev)=>{
+  const f = ev.target.files[0]; if(!f) return;
+  const r = new FileReader(); r.onload = ()=>{ setBackground(r.result); };
+  r.readAsDataURL(f);
+});
+clearBgBtn.addEventListener('click', ()=>{ state.bgSrc = null; renderCanvas(); saveSnapshot(); });
+
+/* ===== Canvas Size Adjustment ===== */
+applyCanvasSizeBtn.addEventListener('click', ()=>{
+  const width = parseInt(canvasWidthInput.value) || 900;
+  const height = parseInt(canvasHeightInput.value) || 620;
+  
+  // Validate dimensions
+  if (width < 100 || width > 2000 || height < 100 || height > 2000) {
+    alert('Please enter dimensions between 100 and 2000 pixels');
+    return;
+  }
+  
+  // Update canvas stage dimensions
+  canvasStage.style.width = width + 'px';
+  canvasStage.style.height = height + 'px';
+  
+  // Re-render to adjust item positions if needed
+  renderCanvas();
+  saveSnapshot();
+});
+
+/* ===== History (localStorage) ===== */
+function saveToLocalHistory(){
+  const rec = {id: uid('h'), created: Date.now(), bgSrc: state.bgSrc, items: JSON.parse(JSON.stringify(state.items))};
+  const list = JSON.parse(localStorage.getItem('meme_history_v1')||'[]');
+  list.unshift(rec); localStorage.setItem('meme_history_v1', JSON.stringify(list.slice(0,60)));
+  loadHistoryUI();
+}
+saveHistoryBtn.addEventListener('click', ()=>{ saveToLocalHistory(); alert('Saved to history'); });
+
+function loadHistoryUI(){
+  historyList.innerHTML=''; const list = JSON.parse(localStorage.getItem('meme_history_v1')||'[]');
+  if(list.length===0){ const p = document.createElement('div'); p.className='muted small'; p.innerText='No saved memes yet'; historyList.appendChild(p); return; }
+  list.forEach(rec=>{
+    const row = document.createElement('div'); row.className='history-item';
+    const thumb = document.createElement('canvas'); thumb.width=120; thumb.height=80;
+    const tctx = thumb.getContext('2d');
+    const img = new Image(); img.onload = ()=>{
+      tctx.fillStyle='#111'; tctx.fillRect(0,0,thumb.width,thumb.height);
+      tctx.drawImage(img,0,0,thumb.width,thumb.height);
+      // draw first text quickly
+      if(rec.items && rec.items.length){
+        tctx.font = '14px Impact'; tctx.fillStyle='white'; tctx.textAlign='center';
+        rec.items.slice(0,2).forEach((it,i)=>{ if(it.type==='text') tctx.fillText(it.content,thumb.width/2,20 + i*20); });
+      }
+      img.src = img.src; // no-op to silence some lints
+    }; img.src = rec.bgSrc || 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="100%" height="100%" fill="#222"/></svg>');
+    const imgEl = document.createElement('img'); imgEl.src = thumb.toDataURL(); imgEl.alt='thumb';
+    row.appendChild(imgEl);
+
+    const info = document.createElement('div'); info.style.flex='1';
+    const title = document.createElement('div'); title.style.fontSize='13px'; title.innerText = new Date(rec.created).toLocaleString();
+    const btns = document.createElement('div'); btns.style.display='flex'; btns.style.gap='8px'; btns.style.marginTop='8px';
+    const open = document.createElement('button'); open.className='btn small ghost'; open.innerText='Open'; open.addEventListener('click', ()=>{ openHistory(rec.id); });
+    const del = document.createElement('button'); del.className='btn small ghost'; del.innerText='Delete'; del.addEventListener('click', ()=>{ deleteHistory(rec.id); });
+    btns.appendChild(open); btns.appendChild(del);
+    info.appendChild(title); info.appendChild(btns);
+    row.appendChild(info);
+    historyList.appendChild(row);
+  });
+}
+function openHistory(id){
+  const list = JSON.parse(localStorage.getItem('meme_history_v1')||'[]');
+  const rec = list.find(r=>r.id===id); if(!rec) return;
+  state.bgSrc = rec.bgSrc; state.items = JSON.parse(JSON.stringify(rec.items));
+  renderCanvas(); saveSnapshot();
+}
+function deleteHistory(id){
+  let list = JSON.parse(localStorage.getItem('meme_history_v1')||'[]'); list = list.filter(r=>r.id!==id); localStorage.setItem('meme_history_v1', JSON.stringify(list)); loadHistoryUI();
+}
+clearHistoryBtn.addEventListener('click', ()=>{ if(confirm('Clear entire meme history?')){ localStorage.removeItem('meme_history_v1'); loadHistoryUI(); } });
+
+/* ===== Export logic (render to offscreen canvas) ===== */
+function exportToDataURL({transparent=false} = {}){
+  // decide size: use preview client size as pixel canvas
+  const w = preview.clientWidth; const h = preview.clientHeight;
+  const off = document.createElement('canvas'); off.width = w; off.height = h;
+  const octx = off.getContext('2d');
+  // background
+  if(!transparent && state.bgSrc){
+    const bg = new Image(); bg.crossOrigin='anonymous';
+    return new Promise((resolve,reject)=>{
+      if(state.bgSrc){
+        bg.onload = ()=>{
+          octx.drawImage(bg,0,0,w,h);
+          drawItemsToContext(octx,w,h);
+          resolve(off.toDataURL('image/png'));
+        }
+        bg.onerror = ()=>{
+          octx.fillStyle='#111'; octx.fillRect(0,0,w,h); drawItemsToContext(octx,w,h); resolve(off.toDataURL('image/png'));
+        }
+        bg.src = state.bgSrc;
+      } else { octx.fillStyle='#111'; octx.fillRect(0,0,w,h); drawItemsToContext(octx,w,h); resolve(off.toDataURL('image/png')); }
+    });
+  } else {
+    // transparent background
+    return new Promise((resolve,reject)=>{
+      // no bg drawn
+      drawItemsToContext(octx,w,h);
+      resolve(off.toDataURL('image/png'));
+    });
+  }
+}
+function drawItemsToContext(ctx,canvasW,canvasH){
+  state.items.forEach(it=>{
+    if(it.type==='text'){
+      ctx.save();
+      ctx.font = `700 ${it.fontSize}px Impact, sans-serif`;
+      ctx.fillStyle = '#fff';
+      ctx.textAlign = 'left';
+      // simple stroke for readability
+      ctx.lineWidth = Math.max(2, Math.round(it.fontSize/12));
+      ctx.strokeStyle = '#000';
+      // measure
+      const lines = (''+it.content).split('\n');
+      const px = it.x;
+      const py = it.y + it.fontSize;
+      lines.forEach((ln,i)=>{ ctx.strokeText(ln, px, py + i*(it.fontSize*1.05)); ctx.fillText(ln, px, py + i*(it.fontSize*1.05)); });
+      ctx.restore();
+    } else if(it.type==='img'){
+      const img = new Image(); img.crossOrigin='anonymous';
+      // draw immediate (synchronous not possible) -> Draw all synchronously by preloading sequentially
+    }
+  });
+  // For images we need to draw in order; handle sequentially:
+  // We'll draw images synchronously by loading and waiting using Promise
+}
+
+/* helper to draw both text and images sequentially */
+async function exportToCanvasAndDownload(transparent=false){
+  const w = preview.clientWidth; const h = preview.clientHeight;
+  const off = document.createElement('canvas'); off.width = w; off.height = h;
+  const octx = off.getContext('2d');
+
+  if(!transparent && state.bgSrc){
+    await drawImageToCtx(octx, state.bgSrc, 0,0,w,h).catch(()=>{ octx.fillStyle='#111'; octx.fillRect(0,0,w,h); });
+  } else {
+    // leave transparent
+  }
+
+  // draw items in order
+  for(const it of state.items){
+    if(it.type==='img'){
+      const w2 = it.w || 64, h2 = it.h || 64;
+      await drawImageToCtx(octx, it.src, it.x, it.y, w2, h2).catch(()=>{/*ignore*/});
+    } else if(it.type==='text'){
+      octx.save();
+      octx.font = `700 ${it.fontSize}px Impact, sans-serif`;
+      octx.fillStyle = '#fff';
+      octx.textBaseline = 'top';
+      // stroke
+      octx.lineWidth = Math.max(2, Math.round(it.fontSize/12));
+      octx.strokeStyle = '#000';
+      const lines = (''+it.content).split('\n');
+      for(let i=0;i<lines.length;i++){
+        const ln = lines[i];
+        octx.strokeText(ln, it.x, it.y + i*(it.fontSize*1.05));
+        octx.fillText(ln, it.x, it.y + i*(it.fontSize*1.05));
+      }
+      octx.restore();
+    }
+  }
+
+  // download
+  const url = off.toDataURL('image/png');
+  const a = document.createElement('a'); a.href = url; a.download = 'meme-'+Date.now()+'.png'; a.click();
+}
+function drawImageToCtx(ctx, src, x,y,w,h){
+  return new Promise((resolve,reject)=>{
+    const img = new Image(); img.crossOrigin='anonymous';
+    img.onload = ()=>{ ctx.drawImage(img,x,y,w,h); resolve(); };
+    img.onerror = ()=>{ reject(); };
+    img.src = src;
+  });
+}
+
+/* ===== buttons: export transparent or with bg ===== */
+exportPngBtn.addEventListener('click', ()=>{ exportToCanvasAndDownload(false); });
+exportTransparentBtn.addEventListener('click', ()=>{ exportToCanvasAndDownload(true); });
+
+fitBtn.addEventListener('click', ()=>{ // simple fit action: scroll into view / center
+  preview.scrollIntoView({behavior:'smooth',block:'center',inline:'center'});
+});
+
+/* ===== Undo / Redo ===== */
+undoBtn.addEventListener('click', ()=>{
+  if(state.undoStack.length){
+    const snap = state.undoStack.pop();
+    state.redoStack.push(JSON.stringify({bgSrc:state.bgSrc,items:state.items}));
+    const s = JSON.parse(snap); state.bgSrc=s.bgSrc; state.items=s.items;
+    renderCanvas();
+  } else alert('Nothing to undo');
+});
+redoBtn.addEventListener('click', ()=>{
+  if(state.redoStack.length){
+    const snap = state.redoStack.pop();
+    state.undoStack.push(JSON.stringify({bgSrc:state.bgSrc,items:state.items}));
+    const s = JSON.parse(snap); state.bgSrc=s.bgSrc; state.items=s.items;
+    renderCanvas();
+  } else alert('Nothing to redo');
+});
+
+/* ===== load initial state and render ===== */
+(function bootstrap(){
+  // Initialize with a default template
+  setBackground(templateImages[0].src);
+  saveSnapshot();
+  renderCanvas();
+  loadHistoryUI();
+})();
+
+/* ===== make canvas accept drops for images too (drag & drop) ===== */
+preview.addEventListener('dragover',(e)=>{ e.preventDefault(); preview.style.opacity=0.8; });
+preview.addEventListener('dragleave',()=>{ preview.style.opacity=1; });
+preview.addEventListener('drop',(e)=>{
+  e.preventDefault(); preview.style.opacity=1;
+  const dt = e.dataTransfer;
+  if(dt.files && dt.files.length){
+    const f = dt.files[0]; if(f.type.startsWith('image/')){
+      const r = new FileReader(); r.onload = ()=>{ setBackground(r.result); saveSnapshot(); }; r.readAsDataURL(f);
+    }
+  } else if(dt.getData('text/plain')){
+    // maybe url
+    const url = dt.getData('text/plain');
+    setBackground(url);
+  }
+});
+
+/* ===== small UX improvements: keyboard shortcuts ===== */
+window.addEventListener('keydown', (e)=>{
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='s'){ e.preventDefault(); saveToLocalHistory(); alert('Saved to history'); }
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='z'){ e.preventDefault(); undoBtn.click(); }
+});
+
+</script>
+</body>
+</html>
